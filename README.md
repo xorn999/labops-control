@@ -1,21 +1,21 @@
 # LabOps Control
 
-A small finance and vendor-operations control tool for a growing AI or research team.
+A small finance and vendor-operations control prototype for a growing AI or research team.
 
-This is an independent portfolio project inspired by publicly described operations responsibilities in the biotech and AI sector. It is not affiliated with, endorsed by, or connected to any specific company. All vendor names, invoices, dates, usage figures and amounts in `data/` are fictional demonstration records.
+This is an independent portfolio project inspired by publicly described operations responsibilities in the biotech and AI sector. It is not affiliated with, endorsed by, or connected to any specific company. All starter vendor names, invoices, dates, usage figures and amounts are fictional demonstration records.
 
-## What it does
+## What works in the app
 
-The Streamlit dashboard reads three CSV files and gives an operations reviewer a practical exception queue.
+Run the Streamlit app to use the following workflows:
 
-- **Accounts payable:** identifies repeated invoice IDs and overdue invoices that are not marked as paid.
-- **Vendor spend:** compares monthly usage with each vendor's monthly budget. The reviewer can change the variance threshold in the sidebar.
-- **Renewals:** shows contracts reaching renewal within a selected number of days.
-- **Data quality:** flags unknown or missing vendor IDs, duplicate vendor IDs, missing owners, invalid amounts or dates, and inconsistent currencies.
-- **Follow-up:** creates a prioritised action list that can be downloaded as a CSV.
-- **Review note:** generates a short finance-operations summary.
+- **Overview:** latest usage by vendor, pending and overdue invoice counts, budget utilisation, exception counts and a finance review note.
+- **Invoice register:** import invoice CSV files, skip invoice IDs already in the register, review/edit invoice fields and statuses, and export the register.
+- **PDF invoice extraction:** optional supplier-template extraction through `invoice2data`. Extracted fields are shown for human review and can be added as a pending invoice; parsing is not guaranteed for unfamiliar layouts.
+- **Vendor register:** add and edit vendor records, owners, categories, monthly budgets, renewal dates and contract status.
+- **Budgets and renewals:** review usage against monthly budgets, upcoming renewals and data-quality exceptions.
+- **Action centre:** keep a local action queue and mark exceptions Open, In progress or Resolved.
 
-The app is designed to support a human reviewer. It does not approve invoices, make payments, change subscriptions or contact suppliers.
+The app uses a local SQLite database at `data/labops_control.sqlite3`. On first run it seeds the database from the fictional CSV examples. Subsequent edits and imports are stored in that database rather than being lost on Streamlit reruns.
 
 ## Run locally (Windows)
 
@@ -45,51 +45,45 @@ python -m pip install -r requirements.txt
 pytest -q
 ```
 
-The 14 tests cover duplicate detection, overdue logic, renewal windows, budget variance thresholds, zero-budget handling, data-quality checks and action-queue integration. GitHub Actions runs the test suite on pushes and pull requests.
+The unit tests cover duplicate detection, overdue logic, renewal windows, budget variance thresholds, zero-budget handling, data-quality checks and action-queue integration. GitHub Actions runs tests and checks Python syntax on pushes and pull requests.
 
 ## Optional PDF invoice extraction
 
-The optional helper uses the open-source [`invoice2data`](https://github.com/invoice-x/invoice2data) package. It extracts fields from PDFs using supplier-specific templates; an unfamiliar invoice layout may not be recognised.
+Install the optional parser dependencies to enable the PDF extraction panel:
 
 ```powershell
 python -m pip install -r requirements-invoice-parsing.txt
-python scripts/extract_invoice.py path\to\invoice.pdf
 ```
 
-For example, to choose a different output file:
-
-```powershell
-python scripts/extract_invoice.py path\to\invoice.pdf --output review.json
-```
-
-Always compare extracted fields with the original PDF before using them. See `templates/README.md` before adding supplier-specific templates. The helper does not approve or post invoices.
+The parser uses supplier-specific templates. If a PDF layout is not recognised, the app reports that no template matched. Always compare extracted fields with the original PDF before saving an invoice. The parser does not approve or post invoices.
 
 ## Project structure
 
 ```text
-app.py                              Streamlit dashboard
-LICENSE                             MIT licence for this project
+app.py                              Streamlit application
 src/ops_checks.py                   Reusable checks and action-list logic
-data/                               Fictional sample CSV data
+data/                               Fictional sample CSV data and local SQLite database
 tests/test_ops_checks.py            Automated tests
-scripts/extract_invoice.py          Optional PDF extraction helper
+scripts/extract_invoice.py          Optional command-line PDF extraction helper
 templates/README.md                 Invoice-template guidance
 skills/finance-ops-review.md        Reusable review instructions
 workflows/automation-design.md      Proposed Make.com workflow
 .github/workflows/tests.yml         GitHub Actions test workflow
 ```
 
-## Automation design
+## Automation status
 
-`workflows/automation-design.md` describes how a scheduled Make.com scenario could collect approved CSV exports, run the checks, create a review task and save a dated report. This repository does **not** contain a live Make.com connection or claim that this workflow has been deployed.
+`workflows/automation-design.md` describes a proposed Make.com scenario for collecting exports, running checks, creating review tasks and saving a dated report. **A live Make.com connection has not been configured or deployed.** The current app runs its checks locally.
 
 Similarly, `skills/finance-ops-review.md` is a reusable instruction document, not a connected Claude agent.
 
-## Current limitations and sensible next steps
+## Important limitations
 
-- The app currently reads local CSV files; it is not connected to accounting software, bank accounts, Google Drive, Notion, Slack or cloud billing APIs.
-- The sample data is intentionally small and fictional.
-- The invoice parser needs matching supplier templates and manual verification.
-- There is no user login, role-based access, hosted database or production audit trail.
+- SQLite persistence is local to the app environment. For a hosted multi-user deployment, use a persistent volume or managed database; an ephemeral hosting filesystem can lose data on restart.
+- There is no login, role-based access, multi-user concurrency control or production audit trail.
+- The app does not connect to accounting software, banks, cloud billing APIs, Google Drive, Slack or vendor systems.
+- Invoice CSV import expects the same column names as `data/invoices.csv`.
+- PDF extraction depends on matching supplier templates and requires manual verification.
+- The app flags exceptions for human review. It does not approve or pay invoices, change subscriptions, or contact suppliers.
 
-A sensible next iteration would add CSV upload with schema validation, a dated run log, and a Make.com demo using non-sensitive sample data. Before using real company records, add approved data access, secure storage, access controls and a human approval process.
+Use fictional data for demonstrations. Before using real company records, add approved data access, secure storage, access controls, backups and a human approval process.
