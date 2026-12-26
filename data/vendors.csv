@@ -1,0 +1,7 @@
+vendor_id,vendor_name,category,owner,monthly_budget,renewal_date,criticality,contract_status
+V001,Northstar Cloud,Cloud compute,Engineering,4200,2027-02-15,High,Active
+V002,ModelForge API,AI model API,Research,1800,2027-01-20,High,Active
+V003,Notion,Productivity,Operations,240,2027-03-01,Medium,Active
+V004,Linear,Productivity,Engineering,160,2027-01-12,Medium,Active
+V005,DataHarbor,Research data,Research,950,2027-04-30,High,Active
+V006,Meetly,Communications,Operations,120,2026-12-29,Low,Active

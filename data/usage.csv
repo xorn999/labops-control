@@ -1,0 +1,10 @@
+month,vendor_id,usage_amount,currency,units
+2026-12,V001,4380,EUR,Compute credits
+2026-12,V002,2150,EUR,API usage credits
+2026-12,V003,240,EUR,Seats
+2026-12,V004,160,EUR,Seats
+2026-12,V005,950,EUR,Data access
+2026-12,V006,120,EUR,Seats
+2026-11,V001,4100,EUR,Compute credits
+2026-11,V002,1760,EUR,API usage credits
+2026-11,V004,160,EUR,Seats
