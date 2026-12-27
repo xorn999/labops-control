@@ -21,7 +21,16 @@ $env:MAKE_WEBHOOK_URL = "https://hook.eu1.make.com/YOUR_PRIVATE_WEBHOOK"
 python -m streamlit run app.py
 ```
 
-The app sends events when a SaaS record or onboarding plan is created. If the variable is absent, the app records locally and does not send anything.
+The app can send these event types when the corresponding action occurs:
+- `invoice.csv_imported`
+- `invoice.register_saved`
+- `vendor.register_saved`
+- `saas.created`
+- `onboarding.created`
+- `onboarding.task_updated`
+- `actions.updated`
+
+If the variable is absent, the app records locally and does not send anything. Event payloads are operational metadata and counts, not full invoice or employee records. Review any downstream Make modules before adding more data fields.
 
 ## Safety and operations
 - Never commit the webhook URL or credentials to GitHub.
