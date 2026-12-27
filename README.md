@@ -1,89 +1,128 @@
 # LabOps Control
 
-A small finance and vendor-operations control prototype for a growing AI or research team.
+**An independent AI-first operations control-room prototype** for a growing, research-led technology company.
 
-This is an independent portfolio project inspired by publicly described operations responsibilities in the biotech and AI sector. It is not affiliated with, endorsed by, or connected to any specific company. All starter vendor names, invoices, dates, usage figures and amounts are fictional demonstration records.
+This project demonstrates practical operating workflows across finance, suppliers, SaaS, onboarding, automation and AI-assisted reporting. It is inspired by publicly described operating needs in AI and biotech companies. It is **not affiliated with, endorsed by, or connected to Helical** and does not represent any company's internal systems. All sample records are fictional.
 
-## What works in the app
+## What you can actually do
 
-Run the Streamlit app to use the following workflows:
+### Finance operations
+- Review invoice register, import invoice CSVs and edit invoice statuses.
+- Flag duplicate invoice IDs, overdue invoices, budget variances and data-quality problems.
+- Review exceptions in a persistent action queue.
+- Optionally extract invoice fields from supported supplier PDF templates; a person must verify every field.
 
-- **Overview:** latest usage by vendor, pending and overdue invoice counts, budget utilisation, exception counts and a finance review note.
-- **Invoice register:** import invoice CSV files, skip invoice IDs already in the register, review/edit invoice fields and statuses, and export the register.
-- **PDF invoice extraction:** optional supplier-template extraction through `invoice2data`. Extracted fields are shown for human review and can be added as a pending invoice; parsing is not guaranteed for unfamiliar layouts.
-- **Vendor register:** add and edit vendor records, owners, categories, monthly budgets, renewal dates and contract status.
-- **Budgets and renewals:** review usage against monthly budgets, upcoming renewals and data-quality exceptions.
-- **Action centre:** keep a local action queue and mark exceptions Open, In progress or Resolved.
+### SaaS and vendor operations
+- Maintain vendor owners, budgets, contract status and renewal dates.
+- Register SaaS tools with category, owner, business purpose, seats, cost, renewal date and cancellation notice.
+- Review active monthly and annualised commitments without incorrectly combining currencies.
+- Identify renewals approaching within 60 days.
 
-The app uses a local SQLite database at `data/labops_control.sqlite3`. On first run it seeds the database from the fictional CSV examples. Subsequent edits and imports are stored in that database rather than being lost on Streamlit reruns.
+### People operations
+- Create a six-step onboarding checklist for a new joiner.
+- Assign owners, update task status and capture handover/completion notes.
+- Track onboarding progress. This prototype does not provision accounts or grant access.
 
-## Run locally (Windows)
+### Automation
+- Keep a local operational event log.
+- Optionally send `saas.created` and `onboarding.created` events to a Make.com custom webhook.
+- See whether the webhook accepted an event. HTTP acceptance does not prove that downstream Make modules completed.
 
-Python 3.10 or later is recommended.
+### AI operations assistant
+- Optionally send a limited operational snapshot and your question to the Anthropic Claude Messages API.
+- Generate evidence-based weekly reviews, risks and suggested next actions.
+- The API key is read from the machine's environment; it is not stored in the repository or database.
+- Without an API key, the app clearly reports that live AI is not configured. It does not fake an AI response.
+
+### Reusable AI Skills
+- `skills/operations-brief/SKILL.md`
+- `skills/vendor-renewal-review/SKILL.md`
+- `skills/new-joiner-onboarding/SKILL.md`
+
+These are reusable instruction files, not agents connected to company data. See `docs/OPERATING_MODEL.md` for the operating cadence and metrics.
+
+## Run locally (Windows PowerShell)
+
+Python 3.10+:
 
 ```powershell
+git clone https://github.com/xorn999/labops-control.git
+cd labops-control
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
-If PowerShell does not allow environment activation, run the virtual environment's Python directly:
+Open `http://localhost:8501`.
+
+After the first clone, update the local copy with:
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run app.py
+git pull origin main
 ```
 
-Then open the local address printed in the terminal (usually `http://localhost:8501`).
-
-## Run the tests
-
-```powershell
-python -m pip install -r requirements.txt
-pytest -q
-```
-
-The unit tests cover duplicate detection, overdue logic, renewal windows, budget variance thresholds, zero-budget handling, data-quality checks and action-queue integration. GitHub Actions runs tests and checks Python syntax on pushes and pull requests.
-
-## Optional PDF invoice extraction
-
-Install the optional parser dependencies to enable the PDF extraction panel:
+Optional PDF parsing:
 
 ```powershell
 python -m pip install -r requirements-invoice-parsing.txt
 ```
 
-The parser uses supplier-specific templates. If a PDF layout is not recognised, the app reports that no template matched. Always compare extracted fields with the original PDF before saving an invoice. The parser does not approve or post invoices.
+## Enable optional integrations
+
+### Claude
+Create an Anthropic API key in your own Anthropic account, then set it in the same PowerShell session before starting Streamlit:
+
+```powershell
+$env:ANTHROPIC_API_KEY = "YOUR_API_KEY"
+$env:ANTHROPIC_MODEL = "claude-sonnet-4-5-20250929"
+python -m streamlit run app.py
+```
+
+You are responsible for API access, model availability and usage charges. Never commit keys to GitHub.
+
+### Make.com
+Follow [workflows/make-webhook-setup.md](workflows/make-webhook-setup.md) to create and activate a custom webhook scenario. Then:
+
+```powershell
+$env:MAKE_WEBHOOK_URL = "YOUR_PRIVATE_MAKE_WEBHOOK_URL"
+python -m streamlit run app.py
+```
+
+The app sends events when a SaaS tool or onboarding plan is created. The scenario itself must be configured and activated in your Make.com account. No live Make.com scenario is bundled or claimed as already deployed.
+
+## Tests
+
+```powershell
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
+
+GitHub Actions compiles the Python files and runs unit tests on pushes and pull requests.
+
+## Data storage and limitations
+
+- The app stores data in `data/labops_control.sqlite3` on the machine running Streamlit.
+- Local SQLite is suitable for a single-user demonstration, not concurrent company-wide use.
+- No login, role-based permissions, managed backups, production audit controls or multi-user concurrency are implemented.
+- No accounting, banking, Google Drive, Notion, Slack, HRIS or vendor-account integration is active by default.
+- Make.com and Claude integrations require credentials supplied by the operator at runtime.
+- The PDF parser relies on supplier-specific templates.
+- The app does not approve/pay invoices, sign or cancel contracts, provision employee accounts, send supplier communications or make scientific/clinical recommendations.
+- Do not upload confidential, personal, patient or proprietary research data. Use fictional demonstration records.
+
+For a real deployment, add SSO, role-based access, managed database and backups, audit logging, secrets management, approved data retention, integration monitoring and documented human approval gates.
 
 ## Project structure
 
 ```text
-app.py                              Streamlit application
-src/ops_checks.py                   Reusable checks and action-list logic
-data/                               Fictional sample CSV data and local SQLite database
-tests/test_ops_checks.py            Automated tests
-scripts/extract_invoice.py          Optional command-line PDF extraction helper
-templates/README.md                 Invoice-template guidance
-skills/finance-ops-review.md        Reusable review instructions
-workflows/automation-design.md      Proposed Make.com workflow
-.github/workflows/tests.yml         GitHub Actions test workflow
+app.py
+src/ops_checks.py
+src/ops_hub.py
+data/                         Fictional CSV seed data and local SQLite DB
+tests/                        Unit tests
+skills/                       Reusable AI instruction files
+workflows/                    Make.com setup and automation documentation
+docs/OPERATING_MODEL.md       Operating cadence and metric definitions
+.github/workflows/tests.yml   CI checks
 ```
-
-## Automation status
-
-`workflows/automation-design.md` describes a proposed Make.com scenario for collecting exports, running checks, creating review tasks and saving a dated report. **A live Make.com connection has not been configured or deployed.** The current app runs its checks locally.
-
-Similarly, `skills/finance-ops-review.md` is a reusable instruction document, not a connected Claude agent.
-
-## Important limitations
-
-- SQLite persistence is local to the app environment. For a hosted multi-user deployment, use a persistent volume or managed database; an ephemeral hosting filesystem can lose data on restart.
-- There is no login, role-based access, multi-user concurrency control or production audit trail.
-- The app does not connect to accounting software, banks, cloud billing APIs, Google Drive, Slack or vendor systems.
-- Invoice CSV import expects the same column names as `data/invoices.csv`.
-- PDF extraction depends on matching supplier templates and requires manual verification.
-- The app flags exceptions for human review. It does not approve or pay invoices, change subscriptions, or contact suppliers.
-
-Use fictional data for demonstrations. Before using real company records, add approved data access, secure storage, access controls, backups and a human approval process.
