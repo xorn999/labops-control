@@ -493,7 +493,7 @@ with automation_tab:
     webhook_configured = bool(os.environ.get("MAKE_WEBHOOK_URL"))
     claude_configured = bool(os.environ.get("ANTHROPIC_API_KEY"))
     a1, a2 = st.columns(2)
-    a1.metric("Make.com webhook", "Connected" if webhook_configured else "Not configured")
+    a1.metric("Make.com webhook", "Configured" if webhook_configured else "Not configured")
     a2.metric("Claude API", "Configured" if claude_configured else "Not configured")
     st.caption("Configure MAKE_WEBHOOK_URL and ANTHROPIC_API_KEY as environment variables on the machine running this app. Never commit API keys to GitHub.")
     st.code("PowerShell (current session):\n$env:MAKE_WEBHOOK_URL = \"https://hook.eu1.make.com/YOUR_WEBHOOK\"\n$env:ANTHROPIC_API_KEY = \"YOUR_API_KEY\"\npython -m streamlit run app.py", language="powershell")
