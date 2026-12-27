@@ -1,6 +1,10 @@
-import sqlite3
+import sys
+from pathlib import Path
 
-from src.ops_hub import (
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from ops_hub import (
     add_subscription,
     create_onboarding,
     initialise_hub,
