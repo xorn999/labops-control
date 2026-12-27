@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import sys
 import tempfile
@@ -354,3 +355,157 @@ with action_tab:
                            "labops_action_queue.csv", "text/csv")
 
 st.caption("Human review only: this prototype does not make payments, send supplier messages, or auto-approve invoices. SQLite storage is local to the app environment; hosted deployments need a persistent database volume or managed database.")
+
+
+# Extended operating-system modules: subscriptions, onboarding, automation and AI.
+from ops_hub import (
+    initialise_hub,
+    list_subscriptions,
+    add_subscription,
+    list_onboarding,
+    create_onboarding,
+    update_onboarding_task,
+    list_events,
+    record_event,
+    send_make_event,
+    ask_claude,
+)
+
+initialise_hub(DB_PATH)
+
+st.divider()
+st.header("Company operating system")
+st.caption("Additional operating workflows. Integrations are activated only when you provide your own credentials in the local environment.")
+
+saas_tab, onboarding_tab, automation_tab, copilot_tab = st.tabs(
+    ["SaaS & vendors", "People & onboarding", "Automation log", "AI operations assistant"]
+)
+
+with saas_tab:
+    st.subheader("SaaS portfolio")
+    subscriptions = list_subscriptions(DB_PATH)
+    if not subscriptions.empty:
+        active = subscriptions[subscriptions["status"].str.lower().eq("active")]
+        monthly_total = pd.to_numeric(active["monthly_cost"], errors="coerce").fillna(0).sum()
+        annual_total = monthly_total * 12
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Active tools", len(active))
+        c2.metric("Monthly committed spend", f"€{monthly_total:,.2f}")
+        c3.metric("Annualised run rate", f"€{annual_total:,.2f}")
+        st.dataframe(subscriptions, hide_index=True, use_container_width=True)
+        st.download_button("Export SaaS register", subscriptions.to_csv(index=False).encode("utf-8"), "saas_register.csv", "text/csv")
+    else:
+        st.info("No SaaS tools registered yet.")
+    with st.expander("Add a SaaS tool or vendor"):
+        with st.form("new_subscription"):
+            s1, s2 = st.columns(2)
+            tool_name = s1.text_input("Tool / supplier name")
+            tool_category = s2.selectbox("Category", ["AI & productivity", "Cloud & infrastructure", "Data & analytics", "Research software", "Finance", "People & HR", "Other"])
+            tool_owner = s1.text_input("Internal owner")
+            tool_cost = s2.number_input("Monthly cost", min_value=0.0, step=10.0)
+            tool_currency = s1.selectbox("Currency", ["EUR", "GBP", "USD"])
+            tool_renewal = s2.date_input("Renewal date")
+            tool_seats = s1.number_input("Seats", min_value=1, value=1)
+            tool_notice = s2.number_input("Cancellation notice (days)", min_value=0, value=30)
+            tool_purpose = st.text_input("Business purpose")
+            tool_status = st.selectbox("Status", ["Active", "Trial", "Cancelled"])
+            if st.form_submit_button("Add to SaaS register"):
+                if not tool_name.strip():
+                    st.error("Enter a tool name.")
+                else:
+                    add_subscription(DB_PATH, {
+                        "name": tool_name.strip(), "category": tool_category, "owner": tool_owner.strip(),
+                        "monthly_cost": tool_cost, "currency": tool_currency, "renewal_date": str(tool_renewal),
+                        "seats": tool_seats, "notice_days": tool_notice, "purpose": tool_purpose,
+                        "status": tool_status,
+                    })
+                    record_event(DB_PATH, "saas.created", "SaaS", tool_name, "New SaaS record added")
+                    send_make_event("saas.created", {"name": tool_name, "owner": tool_owner, "monthly_cost": tool_cost, "currency": tool_currency})
+                    st.success("SaaS record saved.")
+                    st.rerun()
+    if not subscriptions.empty:
+        st.markdown("**Renewal watch**")
+        renewal_dates = pd.to_datetime(subscriptions["renewal_date"], errors="coerce")
+        watch = subscriptions[(renewal_dates <= pd.Timestamp.today() + pd.Timedelta(days=60)) & renewal_dates.notna()]
+        if watch.empty:
+            st.success("No renewals due in the next 60 days.")
+        else:
+            st.warning(f"{len(watch)} tool(s) have a renewal within 60 days. Review usage, owner, seats and cancellation notice.")
+            st.dataframe(watch[["name", "owner", "monthly_cost", "currency", "renewal_date", "notice_days", "status"]], hide_index=True, use_container_width=True)
+
+with onboarding_tab:
+    st.subheader("New joiner onboarding")
+    st.caption("Create a structured checklist. This demo tracks tasks; it does not provision accounts or grant access.")
+    with st.form("new_joiner"):
+        person_name = st.text_input("New joiner's name")
+        person_role = st.text_input("Role / team")
+        person_start = st.date_input("Start date")
+        person_manager = st.text_input("Hiring manager / buddy")
+        if st.form_submit_button("Create onboarding plan"):
+            if not person_name.strip() or not person_role.strip():
+                st.error("Name and role are required.")
+            else:
+                created = create_onboarding(DB_PATH, person_name.strip(), person_role.strip(), str(person_start), person_manager.strip())
+                record_event(DB_PATH, "onboarding.created", "People", person_name, f"Created {len(created)} onboarding tasks")
+                send_make_event("onboarding.created", {"name": person_name, "role": person_role, "start_date": str(person_start), "manager": person_manager})
+                st.success(f"Created {len(created)} onboarding tasks.")
+                st.rerun()
+    onboarding = list_onboarding(DB_PATH)
+    if not onboarding.empty:
+        st.dataframe(onboarding, hide_index=True, use_container_width=True)
+        task_ids = onboarding["id"].astype(int).tolist()
+        selected_task = st.selectbox("Select a task to update", task_ids, format_func=lambda task_id: f"#{task_id} — {onboarding.loc[onboarding['id'].eq(task_id), 'person_name'].iloc[0]}: {onboarding.loc[onboarding['id'].eq(task_id), 'task'].iloc[0]}")
+        selected_row = onboarding[onboarding["id"].eq(selected_task)].iloc[0]
+        with st.form("update_onboarding_task"):
+            new_state = st.selectbox("Task status", ["Not started", "In progress", "Done"], index=["Not started", "In progress", "Done"].index(selected_row["status"]))
+            task_owner = st.text_input("Task owner", str(selected_row["owner"] or ""))
+            task_note = st.text_input("Completion / handover note", str(selected_row["notes"] or ""))
+            if st.form_submit_button("Save task"):
+                update_onboarding_task(DB_PATH, int(selected_task), new_state, task_owner, task_note)
+                record_event(DB_PATH, "onboarding.task_updated", "People", str(selected_task), f"Status changed to {new_state}")
+                st.success("Task updated.")
+                st.rerun()
+
+with automation_tab:
+    st.subheader("Automation connections")
+    webhook_configured = bool(os.environ.get("MAKE_WEBHOOK_URL"))
+    claude_configured = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    a1, a2 = st.columns(2)
+    a1.metric("Make.com webhook", "Connected" if webhook_configured else "Not configured")
+    a2.metric("Claude API", "Configured" if claude_configured else "Not configured")
+    st.caption("Configure MAKE_WEBHOOK_URL and ANTHROPIC_API_KEY as environment variables on the machine running this app. Never commit API keys to GitHub.")
+    st.code("PowerShell (current session):\n$env:MAKE_WEBHOOK_URL = \"https://hook.eu1.make.com/YOUR_WEBHOOK\"\n$env:ANTHROPIC_API_KEY = \"YOUR_API_KEY\"\npython -m streamlit run app.py", language="powershell")
+    st.markdown("**How the Make.com connection works**")
+    st.write("When configured, creating a SaaS record or onboarding plan sends a JSON event to your Make.com custom webhook. You still need to create and activate the scenario in your Make.com account.")
+    events = list_events(DB_PATH, limit=100)
+    if events.empty:
+        st.info("No operational events recorded yet.")
+    else:
+        st.dataframe(events, hide_index=True, use_container_width=True)
+        st.download_button("Export event log", events.to_csv(index=False).encode("utf-8"), "operations_event_log.csv", "text/csv")
+
+with copilot_tab:
+    st.subheader("AI operations assistant")
+    st.caption("Uses Claude when ANTHROPIC_API_KEY is configured. The assistant prepares recommendations only; it cannot approve invoices, spend money or change vendor contracts.")
+    snapshot = {
+        "vendors": len(vendors), "invoices": len(invoices), "pending_invoices": pending_count,
+        "overdue_invoices": overdue_count, "budget_exceptions": len(variances),
+        "renewals_in_review_window": len(renewals), "data_quality_issues": len(quality),
+        "saas_register": list_subscriptions(DB_PATH).to_dict(orient="records"),
+        "onboarding_open_tasks": int((list_onboarding(DB_PATH)["status"] != "Done").sum()) if not list_onboarding(DB_PATH).empty else 0,
+        "open_actions": int((all_actions["state"] != "Resolved").sum()) if not all_actions.empty else 0,
+    }
+    st.json(snapshot)
+    question = st.text_area("What should the operations assistant review?", value="Prepare a concise weekly operations review. Identify the three most important risks, explain why they matter, and propose practical next actions with owners where known.")
+    if st.button("Generate operations review", type="primary"):
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            st.warning("Claude is not connected yet. Add ANTHROPIC_API_KEY to your local environment to enable live AI responses. No AI response has been fabricated.")
+        else:
+            with st.spinner("Preparing review with Claude..."):
+                try:
+                    answer = ask_claude(question, snapshot)
+                    st.markdown(answer)
+                    record_event(DB_PATH, "ai.review_generated", "AI operations", "Weekly review", "Claude generated an operations review")
+                except Exception as exc:
+                    st.error(f"Claude request failed: {exc}")
+
