@@ -271,6 +271,12 @@ with invoice_tab:
         try:
             imported = pd.read_csv(csv_file)
             count, duplicate_ids = add_invoice_rows(imported, csv_file.name)
+            record_event(DB_PATH, "invoice.csv_imported", "Finance", csv_file.name, f"Imported {count} new invoice(s); skipped {len(duplicate_ids)} existing IDs.")
+            webhook_result = send_make_event("invoice.csv_imported", {"filename": csv_file.name, "new_invoices": count, "duplicates_skipped": len(duplicate_ids)})
+            if webhook_result.get("sent"):
+                record_event(DB_PATH, "make.webhook_received", "Automation", csv_file.name, "Make.com accepted invoice import event; downstream completion is not confirmed.")
+            elif os.environ.get("MAKE_WEBHOOK_URL"):
+                record_event(DB_PATH, "make.webhook_failed", "Automation", csv_file.name, str(webhook_result.get("reason", "Webhook failed")))
             st.success(f"Imported {count} new invoice(s).")
             if duplicate_ids:
                 st.warning("Skipped existing invoice IDs: " + ", ".join(duplicate_ids))
@@ -294,6 +300,8 @@ with invoice_tab:
             if edited_invoices["invoice_id"].astype(str).duplicated().any():
                 raise ValueError("Invoice IDs must be unique in the register.")
             save_edited_table("invoices", edited_invoices, "invoice_id", INVOICE_COLUMNS)
+            record_event(DB_PATH, "invoice.register_saved", "Finance", "Invoice register", f"Saved {len(edited_invoices)} invoice rows.")
+            send_make_event("invoice.register_saved", {"invoice_rows": len(edited_invoices)})
             st.success("Invoice register saved.")
             st.rerun()
         except Exception as exc:
@@ -314,6 +322,8 @@ with vendor_tab:
             if edited_vendors["vendor_id"].astype(str).duplicated().any():
                 raise ValueError("Vendor IDs must be unique.")
             save_edited_table("vendors", edited_vendors, "vendor_id", VENDOR_COLUMNS)
+            record_event(DB_PATH, "vendor.register_saved", "Vendors", "Vendor register", f"Saved {len(edited_vendors)} vendor rows.")
+            send_make_event("vendor.register_saved", {"vendor_rows": len(edited_vendors)})
             st.success("Vendor register saved.")
             st.rerun()
         except Exception as exc:
@@ -349,6 +359,8 @@ with action_tab:
         )
         if st.button("Save action statuses"):
             update_action_states(changed_actions)
+            record_event(DB_PATH, "actions.updated", "Operations", "Action queue", f"Updated {len(changed_actions)} action statuses.")
+            send_make_event("actions.updated", {"action_rows": len(changed_actions)})
             st.success("Action statuses saved.")
             st.rerun()
         st.download_button("Download action queue", all_actions.to_csv(index=False).encode("utf-8"),
@@ -472,6 +484,7 @@ with onboarding_tab:
             if st.form_submit_button("Save task"):
                 update_onboarding_task(DB_PATH, int(selected_task), new_state, task_owner, task_note)
                 record_event(DB_PATH, "onboarding.task_updated", "People", str(selected_task), f"Status changed to {new_state}")
+                send_make_event("onboarding.task_updated", {"task_id": int(selected_task), "status": new_state, "owner": task_owner})
                 st.success("Task updated.")
                 st.rerun()
 
