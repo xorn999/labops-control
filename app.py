@@ -386,12 +386,13 @@ with saas_tab:
     subscriptions = list_subscriptions(DB_PATH)
     if not subscriptions.empty:
         active = subscriptions[subscriptions["status"].str.lower().eq("active")]
-        monthly_total = pd.to_numeric(active["monthly_cost"], errors="coerce").fillna(0).sum()
-        annual_total = monthly_total * 12
+        monthly_by_currency = pd.to_numeric(active["monthly_cost"], errors="coerce").fillna(0).groupby(active["currency"]).sum().to_dict()
+        monthly_label = " · ".join(f"{currency} {amount:,.2f}" for currency, amount in sorted(monthly_by_currency.items())) or "—"
+        annual_label = " · ".join(f"{currency} {amount * 12:,.2f}" for currency, amount in sorted(monthly_by_currency.items())) or "—"
         c1, c2, c3 = st.columns(3)
         c1.metric("Active tools", len(active))
-        c2.metric("Monthly committed spend", f"€{monthly_total:,.2f}")
-        c3.metric("Annualised run rate", f"€{annual_total:,.2f}")
+        c2.metric("Monthly committed spend", monthly_label)
+        c3.metric("Annualised run rate", annual_label)
         st.dataframe(subscriptions, hide_index=True, use_container_width=True)
         st.download_button("Export SaaS register", subscriptions.to_csv(index=False).encode("utf-8"), "saas_register.csv", "text/csv")
     else:
@@ -420,7 +421,11 @@ with saas_tab:
                         "status": tool_status,
                     })
                     record_event(DB_PATH, "saas.created", "SaaS", tool_name, "New SaaS record added")
-                    send_make_event("saas.created", {"name": tool_name, "owner": tool_owner, "monthly_cost": tool_cost, "currency": tool_currency})
+                    webhook_result = send_make_event("saas.created", {"name": tool_name, "owner": tool_owner, "monthly_cost": tool_cost, "currency": tool_currency})
+                    if webhook_result.get("sent"):
+                        record_event(DB_PATH, "make.webhook_received", "Automation", tool_name, "Make.com webhook accepted the event; downstream scenario completion is not confirmed.")
+                    elif os.environ.get("MAKE_WEBHOOK_URL"):
+                        record_event(DB_PATH, "make.webhook_failed", "Automation", tool_name, str(webhook_result.get("reason", "Webhook failed")))
                     st.success("SaaS record saved.")
                     st.rerun()
     if not subscriptions.empty:
@@ -447,7 +452,11 @@ with onboarding_tab:
             else:
                 created = create_onboarding(DB_PATH, person_name.strip(), person_role.strip(), str(person_start), person_manager.strip())
                 record_event(DB_PATH, "onboarding.created", "People", person_name, f"Created {len(created)} onboarding tasks")
-                send_make_event("onboarding.created", {"name": person_name, "role": person_role, "start_date": str(person_start), "manager": person_manager})
+                webhook_result = send_make_event("onboarding.created", {"name": person_name, "role": person_role, "start_date": str(person_start), "manager": person_manager})
+                if webhook_result.get("sent"):
+                    record_event(DB_PATH, "make.webhook_received", "Automation", person_name, "Make.com webhook accepted the event; downstream scenario completion is not confirmed.")
+                elif os.environ.get("MAKE_WEBHOOK_URL"):
+                    record_event(DB_PATH, "make.webhook_failed", "Automation", person_name, str(webhook_result.get("reason", "Webhook failed")))
                 st.success(f"Created {len(created)} onboarding tasks.")
                 st.rerun()
     onboarding = list_onboarding(DB_PATH)
