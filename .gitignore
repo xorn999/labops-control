@@ -6,3 +6,5 @@ __pycache__/
 .env
 extracted_invoice.json
 .DS_Store
+data/*.sqlite3
+data/*.db
