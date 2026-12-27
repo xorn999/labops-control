@@ -199,13 +199,163 @@ def render_pdf_extraction():
 
 
 st.set_page_config(page_title="LabOps Control", page_icon="📊", layout="wide")
+
+# A restrained visual system: deep navy, warm neutral canvas and clear operational states.
+st.markdown("""
+<style>
+    :root {
+        --ink: #17243a;
+        --muted: #68758a;
+        --navy: #172b4d;
+        --blue: #3867d6;
+        --canvas: #f4f6fa;
+        --line: #e5eaf1;
+    }
+    [data-testid="stAppViewContainer"] { background: var(--canvas); }
+    [data-testid="stHeader"] { background: rgba(244,246,250,.88); }
+    .main .block-container {
+        max-width: 1480px;
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+    }
+    [data-testid="stSidebar"] > div:first-child {
+        background: #14233b;
+        border-right: 1px solid #263957;
+    }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: #e8eef8;
+    }
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+        color: #aab8cd;
+    }
+    .labops-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 5px 0 22px;
+        border-bottom: 1px solid rgba(255,255,255,.13);
+        margin-bottom: 20px;
+    }
+    .labops-mark {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: #2e5fc6;
+        color: white;
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: -1px;
+    }
+    .labops-brand-name { color: white; font-size: 16px; font-weight: 750; line-height: 1.2; }
+    .labops-brand-sub { color: #aab8cd; font-size: 11px; margin-top: 4px; letter-spacing: .08em; text-transform: uppercase; }
+    .labops-hero {
+        padding: 5px 0 20px;
+        margin-bottom: 8px;
+    }
+    .labops-eyebrow {
+        color: var(--blue);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .13em;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+    }
+    .labops-hero h1 {
+        color: var(--ink);
+        font-size: clamp(29px, 3vw, 39px);
+        font-weight: 780;
+        letter-spacing: -1.5px;
+        line-height: 1.1;
+        margin: 0 0 9px;
+    }
+    .labops-hero p { color: var(--muted); font-size: 14px; margin: 0; }
+    [data-testid="stMetric"] {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        padding: 17px 18px;
+        box-shadow: 0 2px 8px rgba(20,35,59,.035);
+    }
+    [data-testid="stMetricLabel"] p {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 650;
+    }
+    [data-testid="stMetricValue"] {
+        color: var(--ink);
+        font-size: 27px;
+        font-weight: 750;
+    }
+    [data-testid="stTabs"] [role="tablist"] {
+        gap: 7px;
+        border-bottom: 1px solid var(--line);
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        color: #637087;
+        font-size: 13px;
+        font-weight: 650;
+        padding: 11px 15px;
+        border-radius: 9px 9px 0 0;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color: var(--blue);
+        background: #eaf0ff;
+    }
+    h2, h3 { color: var(--ink); letter-spacing: -.35px; }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        overflow: hidden;
+        background: white;
+    }
+    [data-testid="stExpander"] {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+    }
+    .stButton button, .stDownloadButton button, [data-testid="stFormSubmitButton"] button {
+        border-radius: 9px;
+        font-weight: 650;
+        min-height: 40px;
+    }
+    .stButton button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primary"] {
+        background: var(--navy);
+        border-color: var(--navy);
+    }
+    [data-testid="stAlert"] { border-radius: 10px; }
+    [data-testid="stCaptionContainer"] p { color: var(--muted); }
+    @media (max-width: 800px) {
+        .main .block-container { padding: 1.1rem 1rem 2rem; }
+        .labops-hero h1 { font-size: 29px; }
+    }
+</style>
+<div class="labops-hero">
+  <div class="labops-eyebrow">Operations workspace · Demo environment</div>
+  <h1>LabOps Control</h1>
+  <p>One place to review spend, suppliers, onboarding and operational follow-through.</p>
+</div>
+""", unsafe_allow_html=True)
+
 initialise_database()
-st.title("LabOps Control")
-st.caption("Finance and vendor-operations control prototype. All starter records are fictional demo data.")
 vendors_raw, invoices_raw, usage_raw = load_data()
 vendors, invoices, usage = prepare_data(vendors_raw, invoices_raw, usage_raw)
 
 with st.sidebar:
+    st.markdown("""
+    <div class="labops-brand">
+      <div class="labops-mark">L</div>
+      <div>
+        <div class="labops-brand-name">LabOps Control</div>
+        <div class="labops-brand-sub">Operations workspace</div>
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
     st.header("Review settings")
     as_of = st.date_input("Review date", value=pd.Timestamp.today().date())
     renewal_window = st.slider("Renewal window (days)", 15, 120, 60)
